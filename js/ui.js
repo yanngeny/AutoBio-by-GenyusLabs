@@ -229,7 +229,7 @@ async function runScan(kind, vid) {
       fillField('mileage', k); toast(`Compteur lu : ${km(k)}. Vérifie avant d’enregistrer`);
     } else {
       const p = O.parsePump(text);
-      if (!p.liters && !p.total) return toast('Pompe illisible : cadre bien l’écran et réessaie');
+      if (!p.liters && !p.total) { LG.log('lecture pompe', new Error('texte lu : ' + text.replace(/\s+/g, ' ').slice(0, 160))); return toast('Pompe illisible : cadre bien les chiffres (montant et litres) et réessaie'); }
       if (p.liters) fillField('liters', p.liters.toFixed(2)); if (p.total) fillField('total', p.total.toFixed(2));
       toast(`Lu : ${p.liters ? dec(p.liters, 2) + ' L' : ''}${p.liters && p.total ? ' · ' : ''}${p.total ? eur(p.total) : ''}. Vérifie avant d’enregistrer`);
     }

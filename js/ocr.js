@@ -12,12 +12,18 @@ export async function scan() {
 }
 
 const r = (n, d) => Math.round(n * 10 ** d) / 10 ** d;
-const numbers = text => [...String(text).replace(/ /g, ' ').matchAll(/(\d{1,4})\s?[.,]\s?(\d{2,3})(?!\d)/g)].map(m => ({ v: parseFloat(m[1] + '.' + m[2]), dec: m[2].length }));
+// Corrige les confusions classiques de la reconnaissance sur les afficheurs à segments : O→0, l/I/|→1, S→5, B→8
+// (uniquement à l'intérieur d'un nombre, jamais dans les mots).
+const unspace = t => { for (let i = 0; i < 3; i++) t = t.replace(/(?<![\d.,])(\d)[ \t](?=\d(?![\d])|[.,][ \t]?\d)|(?<=\d[.,])[ \t](?=\d)|(?<=\d)[ \t](?=[.,])/g, '$1'); return t; };
+const fixDigits = text => unspace(String(text).replace(/ /g, ' ')).replace(/(?<=\d[\s.,]?)[OoDQ](?=[\s.,]?\d)|(?<=[.,]\s?)[OoDQ](?=\d)|(?<=\d[.,]\d)[O](?![A-Za-z0-9])/g, '0').replace(/(?<=\d[\s.,]?)[lI|](?=[\s.,]?\d)|(?<=[.,]\s?)[lI|](?=\d)/g, '1').replace(/(?<=\d[\s.,]?)S(?=[\s.,]?\d)/g, '5').replace(/(?<=\d[\s.,]?)B(?=[\s.,]?\d)/g, '8');
+// Nombres décimaux : on écarte les dates (18.12.2026), les heures et les numéros de pompe.
+const numbers = text => [...fixDigits(text).matchAll(/(?<![\d.,])(\d{1,4})\s?[.,]\s?(\d{2,3})(?!\d|[.,]\d)/g)].map(m => ({ v: parseFloat(m[1] + '.' + m[2]), dec: m[2].length }));
 
-// Pompe : cherche le trio (montant, litres, prix au litre) cohérent : montant ≈ litres × prix.
+// Pompe : le montant payé et le volume sont toujours affichés ; le prix au litre seulement parfois.
 export function parsePump(text) {
   const c = numbers(text), out = {};
   let best = null;
+  // 1) trio cohérent montant ≈ litres × prix (quand le prix au litre est affiché)
   for (const p of c) {
     if (p.v < 0.9 || p.v > 3.5) continue;
     for (const l of c) {
@@ -30,14 +36,29 @@ export function parsePump(text) {
     }
   }
   if (best) return { liters: r(best.l.v, 2), total: r(best.t.v, 2), ppl: r(best.p.v, 3) };
-  const flat = String(text).replace(/ /g, ' ');
+  const flat = fixDigits(text);
   const num = s => s && parseFloat(s.replace(/\s/g, '').replace(',', '.'));
-  const total = num((flat.match(/(\d{1,3}\s?[.,]\s?\d{2})\s*(?:€|eur)(?!\s*\/)/i) || [])[1]);
-  const liters = num((flat.match(/(\d{1,3}\s?[.,]\s?\d{2,3})\s*(?:l\b|litres?)/i) || [])[1]);
-  const ppl = num((flat.match(/([123][.,]\d{2,3})\s*(?:€|eur)?\s*\/\s*l/i) || flat.match(/\b([123][.,]\d{3})\b/) || [])[1]);
+  const NB = '(\\d{1,3}\\s?[.,]\\s?\\d{2,3})';
+  const total = num((flat.match(new RegExp(NB + '\\s*(?:€|eur)(?!\\s*/)', 'i')) || flat.match(new RegExp('(?:montant|total|[àa]\\s*payer|somme|prix\\s*total)[^\\d]{0,18}' + NB, 'i')) || [])[1]);
+  const liters = num((flat.match(new RegExp(NB + '\\s*(?:l\\b|litres?)', 'i')) || flat.match(new RegExp('(?:volume|quantit[ée]|litres?|vol\\.?)[^\\d]{0,18}' + NB, 'i')) || [])[1]);
+  const ppl = num((flat.match(/([123][.,]\d{2,3})\s*(?:€|eur)?\s*\/\s*l/i) || flat.match(/(?:prix\s*(?:au\s*)?(?:litre|l\b)|€\s*\/\s*l)[^\d]{0,12}([123][.,]\d{2,3})/i) || flat.match(/\b([123][.,]\d{3})\b/) || [])[1]);
   if (total) out.total = r(total, 2);
   if (liters) out.liters = r(liters, 2);
   if (ppl) out.ppl = r(ppl, 3);
+  // 2) sans prix au litre ni mots-clés : deux nombres à 2 décimales, le plus grand est le montant (prix au litre entre 0,9 et 3,5 €)
+  if (!out.total || !out.liters) {
+    const two = c.filter(n => n.dec === 2 && n.v >= 1 && n.v <= 600);
+    let pair = null;
+    for (const a of two) for (const b of two) {
+      if (a === b || a.v <= b.v) continue;
+      const ratio = a.v / b.v;
+      if (ratio < 0.9 || ratio > 3.5) continue;
+      if (out.total && Math.abs(a.v - out.total) > 0.01) continue;
+      if (out.liters && Math.abs(b.v - out.liters) > 0.01) continue;
+      if (!pair) pair = { a, b };
+    }
+    if (pair) { out.total = r(pair.a.v, 2); out.liters = r(pair.b.v, 2); if (!out.ppl) out.ppl = r(pair.a.v / pair.b.v, 3); }
+  }
   if (out.ppl && out.total && !out.liters) out.liters = r(out.total / out.ppl, 2);
   if (out.ppl && out.liters && !out.total) out.total = r(out.liters * out.ppl, 2);
   return out;

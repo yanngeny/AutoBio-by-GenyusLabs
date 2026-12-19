@@ -236,6 +236,9 @@ Secrets : `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` (`autobio`). Sans 
 - **Navigation par véhicule** : menu burger (en haut à gauche) avec la liste des véhicules, Tous les véhicules, Rappels et Réglages ; barre du bas dédiée au véhicule ouvert : Général, Carburant, Entretien (historique / plan), Dépenses, Stats. L’appli s’ouvre sur le dernier véhicule consulté.
 - **Photo du véhicule** : bandeau en tête de la fiche (appareil photo ou galerie), réduite à 1200 px et enregistrée dans le fichier AutoBio.
 
+## 0.1.26
+- **Lecture de la pompe fiabilisée** : fonctionne désormais sans prix au litre affiché (montant + litres suffisent), sans libellés, malgré une date ou un n° de pompe sur l'écran, avec chiffres espacés ou lettres confondues avec des chiffres (O/0). En cas d'échec, le texte lu est noté dans le journal de diagnostic (Réglages) pour analyser.
+
 ## 0.1.25
 - Correctif : une alerte « null » s'affichait sur Mes véhicules quand aucune sauvegarde n'était à signaler ; l'avis de mise à jour s'affiche désormais aussi correctement.
 

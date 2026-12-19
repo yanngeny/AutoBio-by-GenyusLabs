@@ -9,4 +9,12 @@ t('compteur sans ref',parseOdometer("ODO 060703 km")===60703||parseOdometer("607
 t('compteur ignore trip décimal',parseOdometer("1234.5\n60703",60500)===60703);
 t('rien',parseOdometer("bonjour",1000)===null);
 
+
+{const P=parsePump;let q;
+q=P("52.40\n28.31");t('pompe sans prix au litre ni libellé',q.total===52.4&&q.liters===28.31);
+q=P("Montant\n52,40\nVolume\n28,31");t('pompe libellés sans symboles',q.total===52.4&&q.liters===28.31);
+q=P("Pompe 04\n18.12.2026 14:35\n52.40\n28.31");t('pompe : date et n° de pompe ignorés',q.total===52.4&&q.liters===28.31);
+q=P("5 2 . 4 0\n2 8 . 3 1");t('pompe : chiffres espacés',q.total===52.4&&q.liters===28.31);
+q=P("52.4O\n28.31");t('pompe : O lu à la place de 0',q.total===52.4&&q.liters===28.31);
+q=P("Bienvenue\nMerci de votre visite");t('pompe : texte sans chiffres → rien',!q.total&&!q.liters);}
 process.exit(bad?1:0);

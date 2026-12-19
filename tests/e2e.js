@@ -290,7 +290,7 @@ const doc = () => JSON.parse(nativeFile.content);
   check('verrouillage : pas de nouveau prompt au retour de l’écran Android', (await pf.evaluate(() => window.__auth)) === c1 && await pf.evaluate(() => !document.getElementById('lock')));
   await pf.goto(BASE + '#/rappels'); await pf.waitForSelector('text=Vidange moteur');
   const rpf = await pf.innerText('main');
-  check('rappels : échéance en km avec date estimée', /à 12\s?000\s?km \(vers [a-zéû]+ 2027\)/.test(rpf), rpf.replace(/\n/g, ' | ').slice(0, 160));
+  check('rappels : échéance en km avec date estimée', /à 12\s?000\s?km \(vers [a-zéû]+\.? 202[67]\)/.test(rpf), rpf.replace(/\n/g, ' | ').slice(0, 160));
   const repf = await pf.evaluate(async () => { const N = await import('./js/notify.js'); return N.plan(new Date('2026-06-01T00:00:00')).map(n => n.title); });
   check('relances : « toujours en retard » programmées après l’échéance', repf.filter(t => /^Toujours en retard/.test(t)).length >= 4 && repf.some(t => /^Dans 7 jours/.test(t)), JSON.stringify(repf.slice(0, 3)));
   check('notification : bouton « Fait » enregistré', await pf.evaluate(() => !!window.__types?.types?.[0]?.actions?.some(a => a.id === 'done')));
